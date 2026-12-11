@@ -197,12 +197,16 @@ def solve(data):
 
     for s, ts in left.items():
         base = s * size
-        for t in ts:
-            if base + t not in res:
-                d, cnt = bidir(s, t)
-                res[base + t] = d
-                stat[0] += cnt
-                stat[1] += 1
+        todo = [t for t in ts if base + t not in res]
+        for i, t in enumerate(todo):
+            k = len(todo) - i
+            if many_better(k):
+                run_forward(s, todo[i:])
+                break
+            d, cnt = bidir(s, t)
+            res[base + t] = d
+            stat[0] += cnt
+            stat[1] += 1
 
     return [0 if s == t else res[s * size + t] for s, t in zip(qs, qt)]
 
