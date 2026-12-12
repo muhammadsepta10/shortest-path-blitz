@@ -1,7 +1,8 @@
 import gc
 import os
 import sys
-from heapq import heappop, heappush
+from _heapq import heappop, heappush
+from _json import make_scanner
 
 
 def solve(data):
@@ -13,13 +14,7 @@ def solve(data):
     qs = data[e_end:e_end + 2 * q:2]
     qt = data[e_end + 1:e_end + 2 * q:2]
 
-    top = n
-    for lst in (us, vs, qs, qt):
-        if lst:
-            x = max(lst) + 1
-            if x > top:
-                top = x
-    size = max(n + 1, top + 1)
+    size = n + 1
     SH = size.bit_length()
     MASK = (1 << SH) - 1
     INF = 1 << 120
@@ -30,6 +25,7 @@ def solve(data):
     rev = []  # built only when needed
 
     fb = [INF] * size
+    infs = [INF] * size
     bb = [INF] * size
     flag = bytearray(size)
 
@@ -74,6 +70,28 @@ def solve(data):
         for t in targets:
             flag[t] = 0
         return found, len(touched)
+
+    def full(g, best, src, ts, base):
+        best[src] = src
+        h = []
+        x = src
+        while True:
+            u = x & MASK
+            if x == best[u]:
+                b = x - u
+                for e in g[u]:
+                    nk = b + e
+                    v = e & MASK
+                    if nk < best[v]:
+                        best[v] = nk
+                        heappush(h, nk)
+            if not h:
+                break
+            x = heappop(h)
+        for t in ts:
+            d = best[t]
+            res[base + t] = -1 if d == INF else d >> SH
+        best[:] = infs
 
     def bidir(s, t):
         r = reverse_graph()
@@ -162,7 +180,7 @@ def solve(data):
     rest = {}
     for s, ts in bysrc.items():
         if len(ts) >= 64:
-            run_forward(s, ts)
+            full(adj, fb, s, ts, s * size)
         else:
             rest[s] = ts
 
@@ -211,14 +229,30 @@ def solve(data):
     return [0 if s == t else res[s * size + t] for s, t in zip(qs, qt)]
 
 
+class _Ctx:
+    strict = True
+    object_hook = None
+    object_pairs_hook = None
+    parse_float = float
+    parse_int = int
+    parse_constant = None
+    memo = {}
+
+
+TB = bytes(44 if i in (9, 10, 13, 32) else i for i in range(256))
+
+
 def main():
     gc.disable()
+    global scan
+    scan = make_scanner(_Ctx)
     in_dir = os.environ.get("MAKEFUN_INPUT_DIR") or "/input"
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
     names = sorted(f for f in os.listdir(in_dir) if f.endswith(".in"))
     for name in names:
         with open(os.path.join(in_dir, name), "rb") as fh:
-            data = list(map(int, fh.read().split()))
+            raw = fh.read().rstrip()
+        data = scan("[" + raw.translate(TB).decode() + "]", 0)[0]
         answers = solve(data)
         path = os.path.join(out_dir, name[:-3] + ".out")
         with open(path, "w") as out:
